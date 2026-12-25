@@ -6,6 +6,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -276,37 +277,69 @@ class TravelRepository(
             return@withContext cached
         }
 
-        val sources: List<Pair<String, () -> Double?>> = listOf(
+        val sources: List<Pair<String, () -> Pair<Double?, Double?>>> = listOf(
             "Coinbase" to {
                 val root = json.parseToJsonElement(
                     getString("https://api.coinbase.com/v2/exchange-rates?currency=CNY")
                 ).jsonObject
-                root["data"]?.jsonObject?.get("rates")?.jsonObject?.get("JPY")?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
+                val rates = root["data"]?.jsonObject?.get("rates")?.jsonObject
+                val jpy = rates?.get("JPY")?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
+                val hkd = rates?.get("HKD")?.jsonPrimitive?.contentOrNull?.toDoubleOrNull()
+                jpy to hkd
             },
             "ExchangeRate-API" to {
                 val root = json.parseToJsonElement(
                     getString("https://open.er-api.com/v6/latest/CNY")
                 ).jsonObject
-                root["rates"]?.jsonObject?.get("JPY")?.jsonPrimitive?.doubleOrNull
+                val rates = root["rates"]?.jsonObject
+                val jpy = rates?.get("JPY")?.jsonPrimitive?.doubleOrNull
+                val hkd = rates?.get("HKD")?.jsonPrimitive?.doubleOrNull
+                jpy to hkd
             },
             "ECB" to {
                 val root = json.parseToJsonElement(
-                    getString("https://api.frankfurter.dev/v1/latest?base=CNY&symbols=JPY")
+                    getString("https://api.frankfurter.dev/v1/latest?base=CNY&symbols=JPY,HKD")
                 ).jsonObject
-                root["rates"]?.jsonObject?.get("JPY")?.jsonPrimitive?.doubleOrNull
+                val rates = root["rates"]?.jsonObject
+                val jpy = rates?.get("JPY")?.jsonPrimitive?.doubleOrNull
+                val hkd = rates?.get("HKD")?.jsonPrimitive?.doubleOrNull
+                jpy to hkd
             },
         )
 
         for ((name, fetcher) in sources) {
-            val rate = runCatching { fetcher() }.getOrNull()
+            val pair = runCatching { fetcher() }.getOrNull()
+            val rate = pair?.first
             if (rate != null && rate.isFinite() && rate in 5.0..100.0) {
-                val fresh = FxState(rate, isLive = true, updatedAtMs = System.currentTimeMillis(), source = name)
+                val hkdRate = pair.second?.takeIf { it.isFinite() && it in 0.5..3.0 } ?: (cached?.cnyToHkd ?: 1.09)
+                val fresh = FxState(
+                    cnyToJpy = rate,
+                    cnyToHkd = hkdRate,
+                    isLive = true,
+                    updatedAtMs = System.currentTimeMillis(),
+                    source = name,
+                )
                 prefs.saveFx(fresh)
                 return@withContext fresh
             }
         }
         cached ?: FxState()
     }
+
+    fun loadExpenses(): List<ExpenseEntry> {
+        val raw = prefs.loadExpensesJson() ?: return emptyList()
+        return runCatching { json.decodeFromString<List<ExpenseEntry>>(raw) }.getOrDefault(emptyList())
+    }
+
+    fun saveExpenses(list: List<ExpenseEntry>) {
+        runCatching { prefs.saveExpensesJson(json.encodeToString(list)) }
+    }
+
+    suspend fun testLedgerWebhook(url: String, token: String): Result<String> =
+        LedgerSyncer.testConnection(client = client, json = json, webhookUrl = url, token = token)
+
+    suspend fun pushLedgerEntry(url: String, token: String, entry: ExpenseEntry): Result<Int> =
+        LedgerSyncer.pushEntry(client = client, json = json, webhookUrl = url, token = token, entry = entry)
 
     suspend fun resolveJmaVolcamUrl(cam: WebcamInfo): String? = withContext(Dispatchers.IO) {
         val pageUrl = cam.jmaVolcamUrl ?: return@withContext null

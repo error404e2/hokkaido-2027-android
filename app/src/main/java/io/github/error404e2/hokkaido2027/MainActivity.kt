@@ -162,6 +162,12 @@ private fun HokkaidoApp(vm: MainViewModel) {
                 4 -> ToolkitScreen(
                     state = state,
                     onCheckUpdate = { vm.checkAppUpdate(silent = false) },
+                    onAddExpense = vm::addExpense,
+                    onSyncPending = vm::syncPendingExpenses,
+                    onRetryExpense = vm::retryExpense,
+                    onDeleteExpense = vm::deleteLocalExpense,
+                    onSaveLedgerConfig = vm::saveLedgerConfig,
+                    onTestLedgerConnection = vm::testLedgerConnection,
                 )
             }
         }

@@ -320,9 +320,32 @@ data class WebcamInfo(
 
 data class FxState(
     val cnyToJpy: Double = 24.11,
+    val cnyToHkd: Double = 1.09,
     val isLive: Boolean = false,
     val updatedAtMs: Long = 0L,
     val source: String = "",
+)
+
+@Serializable
+data class ExpenseEntry(
+    val id: String,
+    val name: String,
+    val date: String,
+    val payer: String,
+    val currency: String = "JPY", // "JPY", "CNY", "HKD"
+    val amount: Double = 0.0,
+    val cnyAmount: Double = 0.0,
+    val hkdText: String = "无",
+    val jpyText: String = "无",
+    val cashback: Double = 0.0,
+    val splitCount: Int = 3,
+    val perPersonText: String = "无",
+    val status: String = "待结",
+    val fxRateUsed: Double = 24.11,
+    val synced: Boolean = false,
+    val sheetRow: Int? = null,
+    val syncError: String = "",
+    val createdAtMs: Long = 0L,
 )
 
 enum class ThemeMode { AUTO, LIGHT, DARK }
