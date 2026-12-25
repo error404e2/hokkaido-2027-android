@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.error404e2.hokkaido2027.BuildConfig
 import io.github.error404e2.hokkaido2027.data.HotelInfo
 import io.github.error404e2.hokkaido2027.ui.theme.BadRed
 import io.github.error404e2.hokkaido2027.viewmodel.MainUiState
@@ -62,7 +63,10 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ToolkitScreen(state: MainUiState) {
+fun ToolkitScreen(
+    state: MainUiState,
+    onCheckUpdate: () -> Unit,
+) {
     val context = LocalContext.current
     val openUrl: (String) -> Unit = { url ->
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -248,6 +252,54 @@ fun ToolkitScreen(state: MainUiState) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp,
                     )
+                }
+            }
+        }
+
+        // 5. App Version & Auto-Update card
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("🔄 应用版本与自动更新", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Text(
+                        if (state.itineraryHotSynced) {
+                            "行程 / 清单 / 预算 / 天气 / JR / 机场 / 监控 / 汇率：已启用云端静默热更新（最新已同步）"
+                        } else {
+                            "行程 / 清单 / 预算 / 天气 / JR / 机场 / 监控 / 汇率：每次打开自动静默同步，无需重装 APK"
+                        },
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp,
+                    )
+                    if (state.updateStatusMsg.isNotBlank()) {
+                        Text(
+                            state.updateStatusMsg,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onCheckUpdate,
+                        enabled = !state.isCheckingUpdate,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (state.isCheckingUpdate) "正在检查更新…" else "检查新版 APK", fontSize = 12.sp)
+                    }
                 }
             }
         }

@@ -4,9 +4,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -19,15 +23,18 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Train
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -152,8 +159,67 @@ private fun HokkaidoApp(vm: MainViewModel) {
                     state = state,
                     onRefreshCams = vm::refreshCams,
                 )
-                4 -> ToolkitScreen(state = state)
+                4 -> ToolkitScreen(
+                    state = state,
+                    onCheckUpdate = { vm.checkAppUpdate(silent = false) },
+                )
             }
         }
+    }
+
+    val updateInfo = state.availableUpdate
+    if (state.showUpdateDialog && updateInfo != null) {
+        val downloading = state.updateProgress != null && state.updateProgress!! < 1f
+        val hasDownloaded = state.downloadedApkPath != null
+        AlertDialog(
+            onDismissRequest = { if (!downloading) vm.dismissUpdateDialog() },
+            title = { Text("发现新版本 v${updateInfo.versionName}", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (updateInfo.notes.isNotBlank()) {
+                        Text(updateInfo.notes, fontSize = 13.sp)
+                    }
+                    state.updateProgress?.let { p ->
+                        LinearProgressIndicator(
+                            progress = { p.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(6.dp),
+                        )
+                        Text("下载进度：${(p * 100).toInt()}%", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (state.updateStatusMsg.isNotBlank()) {
+                        Text(
+                            state.updateStatusMsg,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        "注：下载完成后需在 Android 系统安装器点一次「更新/安装」确认。",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !downloading,
+                    onClick = {
+                        if (hasDownloaded) vm.installDownloadedApk()
+                        else vm.downloadAndInstallUpdate()
+                    },
+                ) {
+                    Text(if (downloading) "下载中…" else if (hasDownloaded) "继续安装" else "立即更新")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !downloading,
+                    onClick = { vm.dismissUpdateDialog() },
+                ) {
+                    Text("稍后")
+                }
+            },
+        )
     }
 }

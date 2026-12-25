@@ -49,6 +49,15 @@ jobs:
               -dname "CN=Hokkaido2027,O=Personal,C=CN"
           fi
 
+      - name: Read version from build.gradle.kts
+        id: ver
+        run: |
+          VC=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -1 | sed -E 's/[^0-9]//g')
+          VN=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "code=$VC" >> "$GITHUB_OUTPUT"
+          echo "name=$VN" >> "$GITHUB_OUTPUT"
+          echo "Detected version: $VN (code=$VC)"
+
       - name: Build signed release APK
         env:
           SIGNING_STORE_FILE: /home/runner/.hokkaido-keystore/release.jks
@@ -57,32 +66,62 @@ jobs:
           SIGNING_KEY_PASSWORD: hokkaido2027apk
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Prepare APK asset
+      - name: Prepare APK and version.json assets
+        env:
+          VERSION_CODE: ${{ steps.ver.outputs.code }}
+          VERSION_NAME: ${{ steps.ver.outputs.name }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk hokkaido-2027-v1.0.1.apk
-          ls -lh hokkaido-2027-v1.0.1.apk
+          APK_FILE="hokkaido-2027-v${VERSION_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_FILE"
+          ls -lh "$APK_FILE"
+          python3 - <<'PY'
+          import json, os, subprocess
+          from datetime import datetime, timezone
+          vc = int(os.environ["VERSION_CODE"])
+          vn = os.environ["VERSION_NAME"]
+          try:
+              msg = subprocess.check_output(["git", "log", "-1", "--pretty=%s"]).decode("utf-8").strip()
+          except Exception:
+              msg = f"北海道 2027 v{vn} 自动更新版本"
+          payload = {
+              "versionCode": vc,
+              "versionName": vn,
+              "apkUrl": f"https://github.com/error404e2/hokkaido-2027-android/releases/download/latest/hokkaido-2027-v{vn}.apk",
+              "notes": msg,
+              "publishedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          print(json.dumps(payload, ensure_ascii=False))
+          PY
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: hokkaido-2027-apk
-          path: hokkaido-2027-v1.0.1.apk
+          path: |
+            hokkaido-2027-v${{ steps.ver.outputs.name }}.apk
+            version.json
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "北海道 2027 原生 Android 版 (v1.0.1)"
+          name: "北海道 2027 原生 Android 版 (v${{ steps.ver.outputs.name }})"
           body: |
             ## 安装说明
-            1. 在 Android 手机上点击下方 `hokkaido-2027-v1.0.1.apk` 下载（可直接覆盖安装旧版 v1.0.0）；
+            1. 在 Android 手机上点击下方 `hokkaido-2027-v${{ steps.ver.outputs.name }}.apk` 下载（可直接覆盖安装旧版）；
             2. 安装时按提示允许「安装未知来源应用」即可。
+            3. 从 `v1.0.2` 起内置 **行程/数据静默热更新** 与 **应用内自动检查下载新 APK**。
 
             ## 核心功能
             - **行程**：12 天完整日程（含日落/蓝调分割、地图导航）、航班/JR 指定席/酒店总览、17 项分类行前清单（本地持久保存）、实时汇率折算预算表。
             - **天气**：JMA 五城实时气象预警、7 天逐日预报、NOAA 日落与风寒体感、原生交互式气温/积雪折线图（可按需开启 16–35 天 GEFS）、默认折叠的 JMA 1个月概率预报与 NOAA ONI。
             - **交通**：函馆山缆车 + 深圳宝安/羽田/函馆/旭川四机场 METAR 与 **返航/备降 · 取消 · 延误** 统计（含行程航线提醒）、JR 北海道 7 条行程线路今日/明日状态。
             - **监控**：札幌/函馆/小樽/旭川/稚内 HBC 1080p + 登别地狱谷 JMA 火山监控 + 竹浦河川实景，30 秒自动刷新，点击全屏查看。
-            - **工具**：Coinbase 实时日元换算（含 3 人均摊 `÷ 3` 与 10% 退税）、7 家住宿日文大字司机卡、JR 4 段车票夹、SOS 一键拨号与宗谷线暴雪停运 Plan B。
-          files: hokkaido-2027-v1.0.1.apk
+            - **工具**：Coinbase 实时日元换算（含 3 人均摊 `÷ 3` 与 10% 退税）、7 家住宿日文大字司机卡、JR 4 段车票夹、SOS 一键拨号、宗谷线停运 Plan B 与自动更新检查。
+          files: |
+            hokkaido-2027-v${{ steps.ver.outputs.name }}.apk
+            version.json
           overwrite_files: true

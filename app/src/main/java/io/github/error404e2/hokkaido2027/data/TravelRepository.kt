@@ -18,6 +18,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 class TravelRepository(
@@ -49,9 +50,35 @@ class TravelRepository(
     }
 
     suspend fun loadItinerary(): ItineraryData = withContext(Dispatchers.IO) {
+        prefs.loadCachedJson("itinerary")?.let { cached ->
+            val parsed = runCatching { json.decodeFromString<ItineraryData>(cached) }.getOrNull()
+            if (parsed != null && parsed.days.isNotEmpty()) {
+                return@withContext parsed
+            }
+        }
         val text = context.assets.open("itinerary.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
         json.decodeFromString<ItineraryData>(text)
     }
+
+    suspend fun fetchRemoteItinerary(): ItineraryData? = withContext(Dispatchers.IO) {
+        val url = "https://error404e2.github.io/japan-2027/itinerary.json?t=${System.currentTimeMillis()}"
+        runCatching {
+            val raw = getString(url)
+            val parsed = json.decodeFromString<ItineraryData>(raw)
+            if (parsed.days.isNotEmpty()) {
+                prefs.saveCachedJson("itinerary", raw)
+                parsed
+            } else {
+                null
+            }
+        }.getOrNull()
+    }
+
+    suspend fun checkAppUpdate(currentVersionCode: Int): AppVersionInfo? =
+        AppUpdater.checkForUpdate(client = client, json = json, currentVersionCode = currentVersionCode)
+
+    suspend fun downloadUpdateApk(apkUrl: String, onProgress: (Float) -> Unit): File =
+        AppUpdater.downloadApk(context = context, client = client, apkUrl = apkUrl, onProgress = onProgress)
 
     suspend fun fetchLatestWeather(): LatestWeatherResponse? = withContext(Dispatchers.IO) {
         val url = "https://error404e2.github.io/hokkaido-weather/data/latest.json?t=${System.currentTimeMillis()}"
