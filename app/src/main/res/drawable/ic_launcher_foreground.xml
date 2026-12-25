@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crisp geometric snowflake -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,24 L54,84 M28,39 L80,69 M80,39 L28,69" />
+    <path
+        android:strokeColor="#7DD3FC"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M46,32 L54,39 L62,32 M46,76 L54,69 L62,76 M32,50 L40,46 L38,37 M76,58 L68,62 L70,71 M76,50 L68,46 L70,37 M32,58 L40,62 L38,71" />
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M54,48 m-6,0 a6,6 0,1 0,12 0 a6,6 0,1 0,-12 0" />
+</vector>
