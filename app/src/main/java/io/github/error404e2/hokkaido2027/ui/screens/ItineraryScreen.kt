@@ -151,9 +151,14 @@ private fun HeroTripBanner(itinerary: ItineraryData, fx: FxState) {
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "${itinerary.dateRange} · ${itinerary.travelers}位成人 · JR7日券 ${itinerary.jrPassWindow}",
+                text = "${itinerary.dateRange} · ${itinerary.travelers}位成人",
                 color = Color(0xFFDBEAFE),
                 fontSize = 12.sp,
+            )
+            Text(
+                text = "JR 北海道 7 日券：${itinerary.jrPassWindow}",
+                color = Color(0xFFBFDBFE),
+                fontSize = 11.sp,
             )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -184,6 +189,7 @@ private fun HeroTripBanner(itinerary: ItineraryData, fx: FxState) {
 private fun AlertsCard(alerts: List<String>) {
     if (alerts.isEmpty()) return
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
     ) {
@@ -202,6 +208,7 @@ private fun AlertsCard(alerts: List<String>) {
 @Composable
 private fun FlightsOverviewCard(itinerary: ItineraryData) {
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
     ) {
@@ -228,6 +235,7 @@ private fun FlightsOverviewCard(itinerary: ItineraryData) {
 @Composable
 private fun JrTicketsOverviewCard(itinerary: ItineraryData) {
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
     ) {
@@ -273,6 +281,7 @@ private fun JrTicketsOverviewCard(itinerary: ItineraryData) {
 @Composable
 private fun HotelsOverviewCard(itinerary: ItineraryData, openUrl: (String) -> Unit) {
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
     ) {
@@ -311,6 +320,7 @@ private fun HotelsOverviewCard(itinerary: ItineraryData, openUrl: (String) -> Un
 @Composable
 private fun DayHeaderCard(day: TripDay) {
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
     ) {
@@ -381,6 +391,7 @@ private fun DayEventCard(ev: DayEvent, openUrl: (String) -> Unit) {
     }
 
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(12.dp),
     ) {
@@ -455,6 +466,7 @@ private fun ChecklistCard(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(
+            modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(14.dp),
         ) {
@@ -473,6 +485,7 @@ private fun ChecklistCard(
 
         itinerary.checklistGroups.forEach { group ->
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(14.dp),
             ) {
@@ -531,6 +544,7 @@ private fun BudgetCard(itinerary: ItineraryData, fx: FxState) {
     val dMaxCny = (itinerary.diningMaxJpy / rate).roundToInt()
 
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
     ) {

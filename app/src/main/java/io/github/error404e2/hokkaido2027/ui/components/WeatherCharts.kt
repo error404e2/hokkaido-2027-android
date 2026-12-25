@@ -5,13 +5,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -121,7 +124,7 @@ fun TemperatureChart(
 
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(
-                modifier = Modifier.height(170.dp).padding(end = 6.dp),
+                modifier = Modifier.width(30.dp).height(170.dp).padding(end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.End,
             ) {
@@ -142,8 +145,10 @@ fun TemperatureChart(
             ) {
                 val w = size.width
                 val h = size.height
+                val padY = 8.dp.toPx()
+                val innerH = (h - 2f * padY).coerceAtLeast(1f)
                 fun xOf(i: Int): Float = if (endIdx <= 0) 0f else (i.toFloat() / endIdx.toFloat()) * w
-                fun yOf(v: Double): Float = (h - ((v - yMin) / yRange).toFloat() * h).coerceIn(0f, h)
+                fun yOf(v: Double): Float = (h - padY - ((v - yMin) / yRange).toFloat() * innerH).coerceIn(padY, h - padY)
 
                 // Horizontal grid
                 listOf(yMax, (yMax + yMin) / 2.0, yMin).forEach { gv ->
@@ -224,11 +229,13 @@ fun TemperatureChart(
         }
 
         Spacer(modifier = Modifier.height(4.dp))
-        Row(modifier = Modifier.fillMaxWidth().padding(start = 26.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(subDates.first().takeLast(5), fontSize = 10.sp, color = labelMuted)
-            Text("今日 ${dates.getOrNull(todayIdx)?.takeLast(5) ?: ""}", fontSize = 10.sp, color = Color(0xFFD97706))
-            Text(subDates.last().takeLast(5), fontSize = 10.sp, color = labelMuted)
-        }
+        ChartXAxisRow(
+            startLabel = subDates.first().takeLast(5),
+            todayLabel = "今日 ${dates.getOrNull(todayIdx)?.takeLast(5) ?: ""}",
+            endLabel = subDates.last().takeLast(5),
+            todayRatio = if (endIdx > 0 && todayIdx in 0..endIdx) todayIdx.toFloat() / endIdx.toFloat() else null,
+            labelMuted = labelMuted,
+        )
         Spacer(modifier = Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             LegendDot("最高", maxColor)
@@ -312,7 +319,7 @@ fun SnowChart(
 
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(
-                modifier = Modifier.height(160.dp).padding(end = 6.dp),
+                modifier = Modifier.width(30.dp).height(160.dp).padding(end = 6.dp, top = 4.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.End,
             ) {
@@ -333,8 +340,10 @@ fun SnowChart(
             ) {
                 val w = size.width
                 val h = size.height
+                val padY = 8.dp.toPx()
+                val innerH = (h - 2f * padY).coerceAtLeast(1f)
                 fun xOf(i: Int): Float = if (endIdx <= 0) 0f else (i.toFloat() / endIdx.toFloat()) * w
-                fun yOf(v: Double): Float = (h - (v / yMax).toFloat() * h).coerceIn(0f, h)
+                fun yOf(v: Double): Float = (h - padY - (v / yMax).toFloat() * innerH).coerceIn(padY, h - padY)
 
                 listOf(yMax, yMax / 2.0, 0.0).forEach { gv ->
                     drawLine(gridColor, Offset(0f, yOf(gv)), Offset(w, yOf(gv)), strokeWidth = 1.dp.toPx())
@@ -342,6 +351,7 @@ fun SnowChart(
 
                 // Daily snowfall bars
                 val barW = max(2f, (w / (endIdx + 1).toFloat()) * 0.58f)
+                val baseLineY = yOf(0.0)
                 for (i in 0..endIdx) {
                     val v = sf.getOrNull(i) ?: continue
                     if (v <= 0.0) continue
@@ -349,7 +359,7 @@ fun SnowChart(
                     drawRect(
                         color = fallColor,
                         topLeft = Offset(xOf(i) - barW / 2f, topY),
-                        size = Size(barW, (h - topY).coerceAtLeast(2f)),
+                        size = Size(barW, (baseLineY - topY).coerceAtLeast(2f)),
                     )
                 }
 
@@ -409,17 +419,58 @@ fun SnowChart(
         }
 
         Spacer(modifier = Modifier.height(4.dp))
-        Row(modifier = Modifier.fillMaxWidth().padding(start = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(subDates.first().takeLast(5), fontSize = 10.sp, color = labelMuted)
-            Text("今日 ${dates.getOrNull(todayIdx)?.takeLast(5) ?: ""}", fontSize = 10.sp, color = Color(0xFFD97706))
-            Text(subDates.last().takeLast(5), fontSize = 10.sp, color = labelMuted)
-        }
+        ChartXAxisRow(
+            startLabel = subDates.first().takeLast(5),
+            todayLabel = "今日 ${dates.getOrNull(todayIdx)?.takeLast(5) ?: ""}",
+            endLabel = subDates.last().takeLast(5),
+            todayRatio = if (endIdx > 0 && todayIdx in 0..endIdx) todayIdx.toFloat() / endIdx.toFloat() else null,
+            labelMuted = labelMuted,
+        )
         Spacer(modifier = Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             LegendDot("积雪深度(cm)", depthColor)
             LegendDot("日降雪量(cm)", fallColor)
             LegendDot("集合置信带", depthColor.copy(alpha = 0.35f))
         }
+    }
+}
+
+@Composable
+private fun ChartXAxisRow(
+    startLabel: String,
+    todayLabel: String,
+    endLabel: String,
+    todayRatio: Float?,
+    labelMuted: Color,
+) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().padding(start = 30.dp),
+    ) {
+        Text(
+            text = startLabel,
+            fontSize = 10.sp,
+            color = labelMuted,
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
+        if (todayRatio != null) {
+            val labelHalfWidth = 28.dp
+            val maxLeft = (maxWidth - 102.dp).coerceAtLeast(46.dp)
+            val targetX = (maxWidth * todayRatio - labelHalfWidth).coerceIn(46.dp, maxLeft)
+            Text(
+                text = todayLabel,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFD97706),
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.CenterStart).offset(x = targetX),
+            )
+        }
+        Text(
+            text = endLabel,
+            fontSize = 10.sp,
+            color = labelMuted,
+            modifier = Modifier.align(Alignment.CenterEnd),
+        )
     }
 }
 

@@ -108,6 +108,7 @@ fun CamsScreen(
             val badge = if (useFallback) "LIVE ${cam.fallbackResLabel}" else "LIVE ${cam.resLabel}"
 
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(14.dp),
             ) {

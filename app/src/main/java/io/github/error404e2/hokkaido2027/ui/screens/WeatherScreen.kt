@@ -29,7 +29,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -104,6 +103,7 @@ fun WeatherScreen(
             // 2. Live temp + Wind chill + Sunset
             item {
                 Card(
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -168,6 +168,7 @@ fun WeatherScreen(
             // 3. 7-day forecast horizontal row
             item {
                 Card(
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -217,13 +218,14 @@ fun WeatherScreen(
             if (state.weather != null && cityWeather != null) {
                 item {
                     Card(
+                        modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = RoundedCornerShape(14.dp),
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -231,10 +233,11 @@ fun WeatherScreen(
                                     Text("轻触图表查看单日数值 · 含 0°C 冰点虚线", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (state.weather.hasGefsExtended) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("16–35d", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Switch(checked = showTempGefs, onCheckedChange = { showTempGefs = it })
-                                    }
+                                    FilterChip(
+                                        selected = showTempGefs,
+                                        onClick = { showTempGefs = !showTempGefs },
+                                        label = { Text("16–35天", fontSize = 11.sp, maxLines = 1) },
+                                    )
                                 }
                             }
                             TemperatureChart(
@@ -251,13 +254,14 @@ fun WeatherScreen(
                 // 5. Snow depth & snowfall chart
                 item {
                     Card(
+                        modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = RoundedCornerShape(14.dp),
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -266,10 +270,11 @@ fun WeatherScreen(
                                     Text(anchor, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 if (state.weather.hasGefsExtended) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("16–35d", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Switch(checked = showSnowGefs, onCheckedChange = { showSnowGefs = it })
-                                    }
+                                    FilterChip(
+                                        selected = showSnowGefs,
+                                        onClick = { showSnowGefs = !showSnowGefs },
+                                        label = { Text("16–35天", fontSize = 11.sp, maxLines = 1) },
+                                    )
                                 }
                             }
                             SnowChart(
@@ -287,6 +292,7 @@ fun WeatherScreen(
             // 6. Default-collapsed JMA P1M + NOAA ONI
             item {
                 Card(
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -339,6 +345,7 @@ fun WeatherScreen(
 @Composable
 private fun WarningsStripCard(warnings: List<CityWarningState>, openUrl: (String) -> Unit) {
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
     ) {

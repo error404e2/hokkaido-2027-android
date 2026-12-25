@@ -96,6 +96,7 @@ fun ToolkitScreen(
         // 1. Live FX Calculator with 3-person split & 10% tax refund
         item {
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(14.dp),
             ) {
@@ -169,6 +170,7 @@ fun ToolkitScreen(
         // 2. Hotel driver big-text cards (7)
         item {
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(14.dp),
             ) {
@@ -198,6 +200,7 @@ fun ToolkitScreen(
         // 3. JR ticket wallet (4)
         item {
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(14.dp),
             ) {
@@ -231,6 +234,7 @@ fun ToolkitScreen(
         // 4. SOS Emergency dial & Plan B
         item {
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(14.dp),
             ) {
@@ -260,6 +264,7 @@ fun ToolkitScreen(
         // 5. App Version & Auto-Update card
         item {
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(14.dp),
             ) {
