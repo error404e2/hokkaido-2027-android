@@ -68,6 +68,12 @@ class PrefsStore(context: Context) {
         prefs.edit().putString(KEY_EXPENSES_JSON, raw).apply()
     }
 
+    fun loadIgnoredVersionCode(): Int = prefs.getInt(KEY_IGNORED_VERSION, 0)
+
+    fun saveIgnoredVersionCode(code: Int) {
+        prefs.edit().putInt(KEY_IGNORED_VERSION, code).apply()
+    }
+
     fun loadCachedJson(key: String): String? = prefs.getString("cache_$key", null)
 
     fun saveCachedJson(key: String, json: String) {
@@ -85,6 +91,7 @@ class PrefsStore(context: Context) {
         private const val KEY_LEDGER_TOKEN = "ledger_webhook_token"
         private const val KEY_LEDGER_PAYERS = "ledger_payers"
         private const val KEY_EXPENSES_JSON = "ledger_expenses_json"
+        private const val KEY_IGNORED_VERSION = "ignored_version_code"
         val DEFAULT_PAYERS = listOf("安", "楠", "同行人3")
     }
 }

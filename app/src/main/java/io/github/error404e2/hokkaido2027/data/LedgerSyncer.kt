@@ -23,6 +23,10 @@ object LedgerSyncer {
         "https://docs.google.com/spreadsheets/d/1as338V0QfEGYuI0F08eoJMmAxj7NmUKg0JZoPkmR9h4/edit"
 
     private val PLAIN_JSON_MEDIA = "text/plain; charset=utf-8".toMediaType()
+    private const val BROWSER_UA =
+        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    private const val HTTP_403_HINT =
+        "HTTP 403：请确认 Apps Script 部署选了「所有人」且为 /exec 链接，或切换 VPN 节点"
 
     suspend fun testConnection(
         client: OkHttpClient,
@@ -37,10 +41,12 @@ object LedgerSyncer {
             val encToken = URLEncoder.encode(token.trim(), "UTF-8")
             val req = Request.Builder()
                 .url("${cleanUrl}${sep}action=ping&token=$encToken&t=${System.currentTimeMillis()}")
-                .header("User-Agent", "Hokkaido2027Android/Ledger")
+                .header("User-Agent", BROWSER_UA)
+                .header("Accept", "application/json, text/plain, */*")
                 .build()
             client.newCall(req).execute().use { resp ->
                 val raw = resp.body?.string() ?: ""
+                if (resp.code == 403) throw IllegalStateException(HTTP_403_HINT)
                 if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
                 val obj = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
                     ?: throw IllegalStateException("返回不是有效 JSON，请确认部署权限设为「所有人」")
@@ -89,11 +95,13 @@ object LedgerSyncer {
             val req = Request.Builder()
                 .url(cleanUrl)
                 .post(payload.toRequestBody(PLAIN_JSON_MEDIA))
-                .header("User-Agent", "Hokkaido2027Android/Ledger")
+                .header("User-Agent", BROWSER_UA)
+                .header("Accept", "application/json, text/plain, */*")
                 .build()
 
             client.newCall(req).execute().use { resp ->
                 val raw = resp.body?.string() ?: ""
+                if (resp.code == 403) throw IllegalStateException(HTTP_403_HINT)
                 if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
                 val obj = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
                     ?: throw IllegalStateException("返回不是有效 JSON，请确认部署权限设为「所有人」")

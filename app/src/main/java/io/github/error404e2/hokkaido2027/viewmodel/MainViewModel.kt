@@ -148,12 +148,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = runCatching { repo.checkAppUpdate(BuildConfig.VERSION_CODE) }
             result.onSuccess { info ->
                 if (info != null) {
+                    val suppressed = silent && info.versionCode <= prefs.loadIgnoredVersionCode()
                     _uiState.update {
                         it.copy(
                             isCheckingUpdate = false,
                             availableUpdate = info,
-                            showUpdateDialog = true,
-                            updateStatusMsg = "发现新版本 v${info.versionName}",
+                            showUpdateDialog = !suppressed,
+                            updateStatusMsg = if (suppressed) it.updateStatusMsg else "发现新版本 v${info.versionName}",
                             updateProgress = null,
                             downloadedApkPath = null,
                         )
@@ -225,6 +226,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissUpdateDialog() {
         _uiState.update { it.copy(showUpdateDialog = false) }
+    }
+
+    fun ignoreCurrentUpdate() {
+        val code = _uiState.value.availableUpdate?.versionCode ?: return
+        prefs.saveIgnoredVersionCode(code)
+        _uiState.update {
+            it.copy(
+                showUpdateDialog = false,
+                updateStatusMsg = "已忽略 v${it.availableUpdate?.versionName ?: ""}，仍可在下方手动检查",
+            )
+        }
     }
 
     // ==================== Travel Bookkeeping (Google Sheets Push) ====================

@@ -184,27 +184,43 @@ fun WeatherScreen(
                                     Column(
                                         modifier = Modifier
                                             .width(86.dp)
+                                            .height(142.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                                            .padding(8.dp),
+                                            .padding(horizontal = 6.dp, vertical = 9.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween,
                                     ) {
-                                        Text(d.date.takeLast(5).replace("-", "/"), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text(icon, fontSize = 20.sp)
-                                        Text(desc, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(d.date.takeLast(5).replace("-", "/"), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text(icon, fontSize = 20.sp, maxLines = 1)
+                                        Text(desc, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                         Text(
                                             "${d.tMax?.let { "%.0f°".format(it) } ?: "—"} / ${d.tMin?.let { "%.0f°".format(it) } ?: "—"}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
                                         )
                                         Text(
                                             "降水 ${d.precipProb ?: 0}%",
                                             fontSize = 10.sp,
                                             color = Color(0xFF0284C7),
+                                            maxLines = 1,
                                         )
                                         if ((d.snowCm ?: 0.0) > 0.0) {
-                                            Text("雪 ${"%.1f".format(d.snowCm)}cm", fontSize = 10.sp, color = Color(0xFF2563EB), fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                "雪 ${"%.1f".format(d.snowCm)}cm",
+                                                fontSize = 10.sp,
+                                                color = Color(0xFF2563EB),
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                            )
+                                        } else {
+                                            Text(
+                                                "无降雪",
+                                                fontSize = 10.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                maxLines = 1,
+                                            )
                                         }
                                     }
                                 }

@@ -219,11 +219,19 @@ private fun HokkaidoApp(vm: MainViewModel) {
                 }
             },
             dismissButton = {
-                TextButton(
-                    enabled = !downloading,
-                    onClick = { vm.dismissUpdateDialog() },
-                ) {
-                    Text("稍后")
+                androidx.compose.foundation.layout.Row {
+                    TextButton(
+                        enabled = !downloading,
+                        onClick = { vm.ignoreCurrentUpdate() },
+                    ) {
+                        Text("忽略此版")
+                    }
+                    TextButton(
+                        enabled = !downloading,
+                        onClick = { vm.dismissUpdateDialog() },
+                    ) {
+                        Text("稍后")
+                    }
                 }
             },
         )
