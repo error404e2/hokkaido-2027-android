@@ -1,14 +1,10 @@
 package io.github.error404e2.hokkaido2027.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,21 +12,17 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Settings
@@ -55,17 +47,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.error404e2.hokkaido2027.BuildConfig
 import io.github.error404e2.hokkaido2027.data.ExpenseEntry
-import io.github.error404e2.hokkaido2027.data.HotelInfo
 import io.github.error404e2.hokkaido2027.data.LedgerSyncer
 import io.github.error404e2.hokkaido2027.ui.theme.BadRed
 import io.github.error404e2.hokkaido2027.ui.theme.OkGreen
@@ -95,16 +83,10 @@ fun ToolkitScreen(
     val dial: (String) -> Unit = { tel ->
         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel"))) }
     }
-    val copyText: (String) -> Unit = { txt ->
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("address", txt))
-        Toast.makeText(context, "已复制日文地址", Toast.LENGTH_SHORT).show()
-    }
 
     val rate = state.fx.cnyToJpy.coerceAtLeast(1.0)
     var jpyText by remember { mutableStateOf("5500") }
     var cnyText by remember { mutableStateOf("%.1f".format(5500.0 / rate)) }
-    var hotelModalIdx by remember { mutableIntStateOf(-1) }
 
     val jpyVal = jpyText.toDoubleOrNull()
 
@@ -201,37 +183,7 @@ fun ToolkitScreen(
             }
         }
 
-        // 2. Hotel driver big-text cards (7)
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("🏨 住宿日文大字卡（点击放大给司机看）", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    state.itinerary.hotels.forEachIndexed { idx, h ->
-                        if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { hotelModalIdx = idx }
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${h.city} · ${h.name}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text(h.dates, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Text("放大 ›", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. JR ticket wallet (4)
+        // 2. JR ticket wallet (4)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -281,6 +233,29 @@ fun ToolkitScreen(
                         SosButton("驻札幌总领馆") { dial("+81115135335") }
                         SosButton("外交部领保") { dial("+861012308") }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("🌊 海啸紧急避难 · 最快找避难所", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TsunamiLinkChip("📍 谷歌地图搜最近避难所") {
+                            openUrl("https://www.google.com/maps/search/?api=1&query=%E6%B4%A5%E6%B3%A2%E9%81%BF%E9%9B%A3%E5%A0%B4%E6%89%80")
+                        }
+                        TsunamiLinkChip("🗺️ 国土地理院海啸图") {
+                            openUrl("https://disaportal.gsi.go.jp/maps/")
+                        }
+                        TsunamiLinkChip("🌊 JMA 海啸实况") {
+                            openUrl("https://www.jma.go.jp/bosai/map.html#contents=tsunami")
+                        }
+                    }
+                    Text(
+                        "黄金原则：强震或海啸警报立刻徒步往高处或绿白「津波避難場所/ビル」标志跑，进 RC 建筑 3F 以上；勿开车、勿在第一波后返回。\n" +
+                            "• 函馆（站前/朝市/金森）：往南/西南跑上元町坡道、函馆山山麓高地，或入高层 RC 酒店 3F+。\n" +
+                            "• 竹浦/白老（MUROYA HOUSE 靠海）：切勿往海边！立刻向北（内陆山侧，跨过国道36号与JR线）撤往高台。\n" +
+                            "• 稚内（斯菲尔/防波堤/宗谷岬）：斯菲尔高层可垂直避难；室外往西上稚内公园高台（海拔50m+）；宗谷岬直接上宗谷丘陵高台。\n" +
+                            "• 小樽（运河/堺町通）：立刻向西（JR小樽站/手宫山坡方向）往高坡撤离。",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp,
+                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text("❄️ D8/D9 宗谷线暴雪停运 Plan B", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(
@@ -343,20 +318,6 @@ fun ToolkitScreen(
                 }
             }
         }
-    }
-
-    val hotels = state.itinerary.hotels
-    if (hotelModalIdx in hotels.indices) {
-        HotelDriverModal(
-            hotel = hotels[hotelModalIdx],
-            index = hotelModalIdx,
-            total = hotels.size,
-            onDismiss = { hotelModalIdx = -1 },
-            onPrev = { hotelModalIdx = (hotelModalIdx - 1 + hotels.size) % hotels.size },
-            onNext = { hotelModalIdx = (hotelModalIdx + 1) % hotels.size },
-            onCopy = { copyText("${hotels[hotelModalIdx].jpName}\n${hotels[hotelModalIdx].address}") },
-            onNavigate = { openUrl(hotels[hotelModalIdx].mapUrl) },
-        )
     }
 }
 
@@ -793,6 +754,29 @@ private fun LedgerConfigDialog(
 }
 
 @Composable
+private fun TsunamiLinkChip(label: String, onClick: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Icon(
+                Icons.Rounded.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
 private fun SosButton(label: String, onClick: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -810,62 +794,3 @@ private fun SosButton(label: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun HotelDriverModal(
-    hotel: HotelInfo,
-    index: Int,
-    total: Int,
-    onDismiss: () -> Unit,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    onCopy: () -> Unit,
-    onNavigate: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${hotel.dates} · ${hotel.city} (${index + 1}/$total)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    TextButton(onClick = onDismiss) { Text("关闭") }
-                }
-                Text("運転手さんへ（请给司机或前台出示此页）", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(hotel.jpName, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
-                Text(hotel.name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = hotel.address,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 26.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
-                        .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
-                        .padding(12.dp),
-                )
-                Text("备注：${hotel.note}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onCopy, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(" 复制地址", fontSize = 12.sp)
-                    }
-                    Button(onClick = onNavigate, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.Navigation, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(" 地图导航", fontSize = 12.sp)
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = onPrev) { Text("← 上一家") }
-                    TextButton(onClick = onNext) { Text("下一家 →") }
-                }
-            }
-        }
-    }
-}
