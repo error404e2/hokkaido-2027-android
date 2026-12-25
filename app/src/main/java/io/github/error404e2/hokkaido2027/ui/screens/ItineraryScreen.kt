@@ -54,6 +54,7 @@ import io.github.error404e2.hokkaido2027.data.ItineraryData
 import io.github.error404e2.hokkaido2027.data.TripDay
 import io.github.error404e2.hokkaido2027.ui.theme.OkGreen
 import io.github.error404e2.hokkaido2027.ui.theme.WarnAmber
+import io.github.error404e2.hokkaido2027.util.openMapUrl
 import io.github.error404e2.hokkaido2027.viewmodel.MainUiState
 import kotlin.math.roundToInt
 
@@ -66,7 +67,7 @@ fun ItineraryScreen(
     val context = LocalContext.current
     val itinerary = state.itinerary
     val openUrl: (String) -> Unit = { url ->
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        openMapUrl(context, url)
     }
 
     val sections = buildList {

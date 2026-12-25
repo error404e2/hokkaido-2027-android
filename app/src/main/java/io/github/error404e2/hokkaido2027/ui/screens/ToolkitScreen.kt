@@ -58,6 +58,7 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.error404e2.hokkaido2027.BuildConfig
 import io.github.error404e2.hokkaido2027.data.HotelInfo
 import io.github.error404e2.hokkaido2027.ui.theme.BadRed
+import io.github.error404e2.hokkaido2027.util.openMapUrl
 import io.github.error404e2.hokkaido2027.viewmodel.MainUiState
 import kotlin.math.roundToInt
 
@@ -69,7 +70,7 @@ fun ToolkitScreen(
 ) {
     val context = LocalContext.current
     val openUrl: (String) -> Unit = { url ->
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        openMapUrl(context, url)
     }
     val dial: (String) -> Unit = { tel ->
         runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$tel"))) }
