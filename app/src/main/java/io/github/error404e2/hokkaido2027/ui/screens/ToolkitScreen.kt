@@ -82,8 +82,6 @@ fun ToolkitScreen(state: MainUiState) {
     var hotelModalIdx by remember { mutableIntStateOf(-1) }
 
     val jpyVal = jpyText.toDoubleOrNull()
-    val perPersonCny = jpyVal?.let { (it / rate) / 3.0 }
-    val perPersonJpy = jpyVal?.let { (it / 3.0).roundToInt() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -142,16 +140,18 @@ fun ToolkitScreen(state: MainUiState) {
                             }
                         }
                     }
-                    if (jpyVal != null) {
+                    if (jpyVal != null && jpyVal.isFinite()) {
+                        val perPersonCny = (jpyVal / rate) / 3.0
+                        val perPersonJpy = (jpyVal / 3.0).roundToInt()
                         Text(
-                            "👥 3 人同行均摊：约 ¥${"%.1f".format(perPersonCny)} 人民币/人（¥%,d JPY/人）".format(perPersonJpy),
+                            "👥 3 人同行均摊：约 ¥${"%.1f".format(perPersonCny)} 人民币/人（¥${"%,d".format(perPersonJpy)} JPY/人）",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         val taxHint = if (jpyVal >= 5500.0) {
                             val refundJpy = (jpyVal / 1.1 * 0.1).roundToInt()
-                            "约可退 10% 消费税 ¥%,d（≈ ¥${"%.1f".format(refundJpy / rate)} CNY），离境前机场核验退税。".format(refundJpy)
+                            "约可退 10% 消费税 ¥${"%,d".format(refundJpy)}（≈ ¥${"%.1f".format(refundJpy / rate)} CNY），离境前机场核验退税。"
                         } else {
                             "未满 ¥5,500（含税约 ¥5,000 免税门槛）；便利店/餐饮通常不适用免税。"
                         }
