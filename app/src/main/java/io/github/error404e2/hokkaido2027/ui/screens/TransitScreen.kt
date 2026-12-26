@@ -200,16 +200,87 @@ fun TransitScreen(state: MainUiState) {
     }
 }
 
+private fun translateRopewayText(raw: String): String {
+    if (raw.isBlank()) return ""
+    var s = raw.replace(Regex("\\s+"), " ").trim()
+    val rules = listOf(
+        Regex("(\\d+)\\s*分間隔") to "每 \$1 分钟一班",
+        Regex("急遽運転を見合わせる可能性があり(?:ます)?[。.]?") to "有可能临时暂停运营",
+        Regex("急遽運転を見合わせる場合があり(?:ます)?[。.]?") to "有可能临时暂停运营",
+        Regex("強風のため運転を見合わせる(?:可能性|場合)があり(?:ます)?[。.]?") to "受强风影响，可能暂停运营",
+        Regex("悪天候のため運転を見合わせる(?:可能性|場合)があり(?:ます)?[。.]?") to "受恶劣天气影响，可能暂停运营",
+        Regex("天候(?:により|のため)運転を見合わせる(?:可能性|場合)があり(?:ます)?[。.]?") to "受天气影响，可能暂停运营",
+        Regex("天候(?:により|のため)運休となる(?:可能性|場合)があり(?:ます)?[。.]?") to "受天气影响，可能停运",
+        Regex("運転を見合わせる(?:可能性|場合|恐れ|おそれ)があり(?:ます)?[。.]?") to "可能暂停运营",
+        Regex("運休となる(?:可能性|場合|恐れ|おそれ)があり(?:ます)?[。.]?") to "可能停运",
+        Regex("強風のため運転を見合わせております[。.]?") to "因强风暂停运营",
+        Regex("強風のため運転見合わせ") to "因强风暂停运营",
+        Regex("悪天候のため運転を見合わせております[。.]?") to "因恶劣天气暂停运营",
+        Regex("悪天候のため運転見合わせ") to "因恶劣天气暂停运营",
+        Regex("強風のため運休") to "因强风停运",
+        Regex("悪天候のため運休") to "因恶劣天气停运",
+        Regex("法定整備点検のため運休") to "因法定检修停运",
+        Regex("整備点検のため運休") to "因设备检修停运",
+        Regex("点検のため運休") to "因检修停运",
+        Regex("運転を見合わせております[。.]?") to "暂停运营",
+        Regex("運転見合わせ") to "暂停运营",
+        Regex("終日運休") to "全天停运",
+        Regex("運転休止|運転中止") to "暂停运营",
+        Regex("運休") to "停运",
+        Regex("通常運転|平常運転") to "正常运行",
+        Regex("連続運転") to "连续发车",
+        Regex("本日の営業は終了しました[。.]?") to "今日营业已结束",
+        Regex("営業時間外") to "非营业时间",
+        Regex("営業終了") to "今日营业已结束",
+        Regex("空いている") to "空闲",
+        Regex("やや混雑") to "略拥挤",
+        Regex("大変混雑") to "非常拥挤",
+        Regex("混雑") to "拥挤",
+    )
+    for ((re, rep) in rules) {
+        s = re.replace(s, rep)
+    }
+    return s
+        .replace(Regex("\\s*（"), "（")
+        .replace(Regex("（\\s+"), "（")
+        .replace(Regex("\\s+）"), "）")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+}
+
+private fun translateRopewayTime(raw: String): String {
+    if (raw.isBlank()) return ""
+    val m = Regex("(\\d{1,2}:\\d{2})\\s*頃").find(raw)
+    if (m != null) return "约 ${m.groupValues[1]}"
+    return raw.replace("頃", "左右").trim()
+}
+
 @Composable
 private fun RopewayCard(rw: RopewayStatus?, openUrl: (String) -> Unit) {
+    val rawSrc = rw?.rawStatus?.ifBlank { rw.status } ?: ""
+    val coreSrc = rawSrc
+        .replace(Regex("[（(][^）)]*(?:可能性|場合|恐れ|おそれ|可能|予定)[^）)]*[）)]"), " ")
+        .replace(Regex("[^。、（）()]*?(?:可能性|場合|恐れ|おそれ|有可能|可能暂停|可能停运)[^。]*"), " ")
+    val isRunning = Regex("\\d+\\s*分間隔|每\\s*\\d+\\s*分钟|通常運転|平常運転|連続運転|正常运行|连续发车").containsMatchIn(coreSrc)
+    val isClosed = (rw?.closed == true) || Regex("営業時間外|営業終了|非营业时间|营业已结束").containsMatchIn(coreSrc)
+    val isSuspended = (rw?.suspended == true) && !isRunning
+    val isCaution = !isSuspended && !isClosed && (
+        (rw?.caution == true) ||
+            Regex("(?:見合わせ|運休|暂停|停运)[^。]*?(?:可能性|場合|恐れ|おそれ)|有可能临时暂停|可能暂停|可能停运").containsMatchIn(rawSrc)
+    )
+
     val pillColor = when {
         rw == null || !rw.ok -> Color(0xFF64748B)
-        rw.suspended -> BadRed
+        isSuspended -> BadRed
+        isClosed -> Color(0xFF64748B)
+        isCaution -> WarnAmber
         else -> OkGreen
     }
     val pillText = when {
         rw == null || !rw.ok -> "待定"
-        rw.suspended -> "停运/暂停"
+        isSuspended -> "停运/暂停"
+        isClosed -> "非营业时间"
+        isCaution -> "正常·预警"
         else -> "正常运行"
     }
     Card(
@@ -227,14 +298,16 @@ private fun RopewayCard(rw: RopewayStatus?, openUrl: (String) -> Unit) {
                 StatusPill(pillText, pillColor)
             }
             val mainText = if (rw != null && rw.ok) {
-                rw.status + (if (rw.crowd.isNotBlank()) " · ${rw.crowd}" else "")
+                val statusCn = translateRopewayText(rw.status)
+                val crowdCn = translateRopewayText(rw.crowd)
+                statusCn + (if (crowdCn.isNotBlank()) " · $crowdCn" else "")
             } else {
                 "点击直达函馆山缆车官网查看运行公告"
             }
             Text(mainText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             val subParts = buildList {
-                if (!rw?.sunset.isNullOrBlank()) add("日落 ${rw?.sunset}")
-                if (!rw?.nightview.isNullOrBlank()) add("夜景 ${rw?.nightview}")
+                if (!rw?.sunset.isNullOrBlank()) add("日落 ${translateRopewayTime(rw?.sunset ?: "")}")
+                if (!rw?.nightview.isNullOrBlank()) add("夜景 ${translateRopewayTime(rw?.nightview ?: "")}")
             }
             Text(
                 if (subParts.isNotEmpty()) subParts.joinToString(" · ") else "强风时可能临时停运",

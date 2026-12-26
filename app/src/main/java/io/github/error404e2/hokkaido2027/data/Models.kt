@@ -249,7 +249,10 @@ data class OpsWorkerResponse(
 data class RopewayStatus(
     val ok: Boolean = false,
     val suspended: Boolean = false,
+    val caution: Boolean = false,
+    val closed: Boolean = false,
     val status: String = "",
+    val rawStatus: String = "",
     val crowd: String = "",
     val sunset: String = "",
     val nightview: String = "",
