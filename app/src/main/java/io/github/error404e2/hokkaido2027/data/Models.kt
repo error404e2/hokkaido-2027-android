@@ -223,6 +223,8 @@ data class AirportFlightStats(
     val diverted: Int? = null,
     @SerialName("diverted_supported") val divertedSupported: Boolean = false,
     @SerialName("route_alerts") val routeAlerts: List<RouteAlert> = emptyList(),
+    @SerialName("flights_complete") val flightsComplete: Boolean = false,
+    val flights: List<AirportFlightItem> = emptyList(),
     val note: String = "",
     val error: String = "",
 )
@@ -234,6 +236,21 @@ data class RouteAlert(
     val delayed: Int = 0,
     val cancelled: Int = 0,
     val diverted: Int? = null,
+)
+
+@Serializable
+data class AirportFlightItem(
+    val no: String = "",
+    val al: List<String> = emptyList(),
+    val dir: String = "",
+    val peer: String = "",
+    val code: String = "",
+    val sched: String = "",
+    val est: String = "",
+    val status: String = "normal",
+    @SerialName("status_text") val statusText: String = "",
+    val trip: Boolean = false,
+    val my: Boolean = false,
 )
 
 // ==================== Ops Worker (Ropeway + Airport METAR) ====================

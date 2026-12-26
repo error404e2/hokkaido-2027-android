@@ -21,13 +21,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,8 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.error404e2.hokkaido2027.data.AirportFlightItem
 import io.github.error404e2.hokkaido2027.data.AirportFlightStats
 import io.github.error404e2.hokkaido2027.data.AirportMetar
 import io.github.error404e2.hokkaido2027.data.JrLineStatus
@@ -334,18 +341,44 @@ private fun AirportCard(
         else -> "实况待定" to Color(0xFF64748B)
     }
 
+    var expanded by remember(spec.icao) { mutableStateOf(false) }
+    var filterMode by remember(spec.icao) { mutableStateOf("all") }
+    var dirFilter by remember(spec.icao) { mutableStateOf("ALL") }
+    var query by remember(spec.icao) { mutableStateOf("") }
+    var showAllRows by remember(spec.icao) { mutableStateOf(false) }
+
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().clickable { openUrl(spec.url) },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { openUrl(spec.url) },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${spec.icon} ${spec.label}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
+                ) {
+                    Text(
+                        "${spec.icon} ${spec.label}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        Icons.Rounded.OpenInNew,
+                        contentDescription = "打开官网",
+                        modifier = Modifier.size(13.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 StatusPill(badgeText, badgeColor)
             }
 
@@ -418,8 +451,322 @@ private fun AirportCard(
                 if (flt.note.isNotBlank() && div == null) {
                     Text(flt.note, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+
+                // Pinned itinerary flights strip
+                val allFlights = flt.flights
+                val myFlights = allFlights.filter { it.my }
+                if (myFlights.isNotEmpty()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                "★ 我的行程航班",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            myFlights.forEach { mf ->
+                                val (stText, stColor) = flightStatusBadge(mf)
+                                val arrow = if (mf.dir == "D") "出→" else "进←"
+                                val timeStr = if (mf.est.isNotBlank() && mf.est != mf.sched) {
+                                    "${mf.sched}→${mf.est}"
+                                } else {
+                                    mf.sched
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "${mf.no} · $arrow${mf.peer}${if (timeStr.isNotBlank()) " · $timeStr" else ""}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 6.dp),
+                                    )
+                                    StatusPill(stText, stColor)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Expandable per-flight board
+                if (allFlights.isEmpty()) {
+                    Text(
+                        "暂无具体航班明细（点右上角刷新获取最新数据）",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    val abnCount = allFlights.count { it.status != "normal" }
+                    val normCount = allFlights.count { it.status == "normal" }
+                    val tripCount = allFlights.count { it.trip }
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(9.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp)
+                            .clickable { expanded = !expanded },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "✈ 具体航班号（异常 $abnCount · 正常 $normCount）",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Icon(
+                                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = if (expanded) "收起" else "展开",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    if (expanded) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            FilterChip(
+                                selected = filterMode == "all",
+                                onClick = { filterMode = "all"; showAllRows = false },
+                                label = { Text("全部 (${allFlights.size})", fontSize = 11.sp) },
+                            )
+                            FilterChip(
+                                selected = filterMode == "abnormal",
+                                onClick = { filterMode = "abnormal"; showAllRows = false },
+                                label = { Text("异常 ($abnCount)", fontSize = 11.sp) },
+                            )
+                            FilterChip(
+                                selected = filterMode == "normal",
+                                onClick = { filterMode = "normal"; showAllRows = false },
+                                label = { Text("正常 ($normCount)", fontSize = 11.sp) },
+                            )
+                            if (tripCount > 0) {
+                                FilterChip(
+                                    selected = filterMode == "trip",
+                                    onClick = { filterMode = "trip"; showAllRows = false },
+                                    label = { Text("行程航线 ($tripCount)", fontSize = 11.sp) },
+                                )
+                            }
+                        }
+
+                        if (allFlights.size > 10) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                listOf("ALL" to "全部", "D" to "出港", "A" to "进港").forEach { (key, label) ->
+                                    FilterChip(
+                                        selected = dirFilter == key,
+                                        onClick = { dirFilter = key; showAllRows = false },
+                                        label = { Text(label, fontSize = 11.sp) },
+                                    )
+                                }
+                            }
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it; showAllRows = false },
+                                singleLine = true,
+                                placeholder = { Text("搜航班号或城市，如 NH559", fontSize = 12.sp) },
+                                trailingIcon = {
+                                    if (query.isNotEmpty()) {
+                                        IconButton(onClick = { query = ""; showAllRows = false }) {
+                                            Icon(Icons.Rounded.Clear, contentDescription = "清除", modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        val q = query.trim().lowercase()
+                        val filtered = allFlights.filter { f ->
+                            val statusOk = when (filterMode) {
+                                "abnormal" -> f.status != "normal"
+                                "normal" -> f.status == "normal"
+                                "trip" -> f.trip
+                                else -> true
+                            }
+                            val dirOk = dirFilter == "ALL" || f.dir == dirFilter
+                            val queryOk = q.isEmpty() ||
+                                f.no.lowercase().contains(q) ||
+                                f.al.any { it.lowercase().contains(q) } ||
+                                f.peer.lowercase().contains(q) ||
+                                f.code.lowercase().contains(q) ||
+                                f.statusText.lowercase().contains(q)
+                            statusOk && dirOk && queryOk
+                        }
+
+                        if (filtered.isEmpty()) {
+                            Text(
+                                "当前筛选条件下无匹配航班",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 6.dp),
+                            )
+                        } else {
+                            val visibleList = if (showAllRows) filtered else filtered.take(30)
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                visibleList.forEachIndexed { idx, item ->
+                                    if (idx > 0) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                                    }
+                                    FlightItemRow(item)
+                                }
+                            }
+                            if (filtered.size > 30 && !showAllRows) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showAllRows = true },
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 6.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "展开剩余 ${filtered.size - 30} 班 ▾",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = if (flt.flightsComplete) {
+                                "已收录当日全部 ${allFlights.size} 班（含国内/国际线）"
+                            } else {
+                                "已收录全部异常航班 + 行程航线 + 近期正常航班（共 ${allFlights.size} 班），全量请点上方官网 ↗"
+                            },
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+private fun flightStatusBadge(flight: AirportFlightItem): Pair<String, Color> = when (flight.status) {
+    "diverted" -> flight.statusText.ifBlank { "返航/备降" } to DivPink
+    "cancelled" -> flight.statusText.ifBlank { "航班取消" } to BadRed
+    "delayed" -> flight.statusText.ifBlank { "延误" } to WarnAmber
+    else -> flight.statusText.ifBlank { "正常" } to OkGreen
+}
+
+@Composable
+private fun FlightItemRow(flight: AirportFlightItem) {
+    val (stText, stColor) = flightStatusBadge(flight)
+    val isDep = flight.dir == "D"
+    val dirLabel = if (isDep) "出" else "进"
+    val dirColor = if (isDep) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+    val hasEstChange = flight.est.isNotBlank() && flight.est != flight.sched
+    val timeColor = when {
+        hasEstChange && (flight.status == "cancelled" || flight.status == "diverted") -> BadRed
+        hasEstChange && flight.status == "delayed" -> WarnAmber
+        hasEstChange -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(dirColor.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                ) {
+                    Text(dirLabel, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = dirColor)
+                }
+                Text(flight.no, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (flight.al.isNotEmpty()) {
+                    Text(
+                        text = "/ ${flight.al.joinToString("/")}",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                if (flight.my) {
+                    Box(
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    ) {
+                        Text("★行程", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                } else if (flight.trip) {
+                    Box(
+                        modifier = Modifier
+                            .background(WarnAmber.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    ) {
+                        Text("行程线", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = WarnAmber)
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = (if (isDep) "→ " else "← ") + flight.peer,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val timeText = if (hasEstChange) "${flight.sched} → ${flight.est}" else flight.sched
+                if (timeText.isNotBlank()) {
+                    Text(
+                        text = timeText,
+                        fontSize = 11.sp,
+                        fontWeight = if (hasEstChange) FontWeight.Bold else FontWeight.Normal,
+                        color = timeColor,
+                    )
+                }
+            }
+        }
+        StatusPill(stText, stColor)
     }
 }
 
