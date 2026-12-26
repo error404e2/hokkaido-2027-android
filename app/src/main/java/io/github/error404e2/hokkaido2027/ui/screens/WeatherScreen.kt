@@ -8,12 +8,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -97,8 +100,9 @@ fun WeatherScreen(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // 1. JMA 5-city warnings
-            item { WarningsStripCard(state.warnings, openUrl) }
+            // 1. JMA single-city warning (follows selected city)
+            val cityWarning = state.warnings.find { it.cityId == cityMeta.id }
+            item { CityWarningCard(cityName = cityMeta.name, warning = cityWarning, openUrl = openUrl) }
 
             // 2. Live temp + Wind chill + Sunset
             item {
@@ -183,13 +187,13 @@ fun WeatherScreen(
                                     val (icon, desc) = SunsetCalculator.wmoLabel(d.weatherCode)
                                     Column(
                                         modifier = Modifier
-                                            .width(86.dp)
-                                            .height(142.dp)
+                                            .width(90.dp)
+                                            .heightIn(min = 156.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                                            .padding(horizontal = 6.dp, vertical = 10.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.SpaceBetween,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                                     ) {
                                         Text(d.date.takeLast(5).replace("-", "/"), fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                         Text(icon, fontSize = 20.sp, maxLines = 1)
@@ -358,51 +362,96 @@ fun WeatherScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WarningsStripCard(warnings: List<CityWarningState>, openUrl: (String) -> Unit) {
+private fun CityWarningCard(
+    cityName: String,
+    warning: CityWarningState?,
+    openUrl: (String) -> Unit,
+) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (warning != null) Modifier.clickable { openUrl(warning.officeUrl) } else Modifier),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(14.dp),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("⚠️ JMA 五城实时气象预警", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            if (warnings.isEmpty()) {
-                Text("正在直连日本气象厅防灾接口…", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(warnings) { w ->
-                        val bgColor = when (w.level) {
-                            3 -> Color(0xFF9333EA).copy(alpha = 0.16f)
-                            2 -> BadRed.copy(alpha = 0.15f)
-                            1 -> WarnAmber.copy(alpha = 0.15f)
-                            0 -> OkGreen.copy(alpha = 0.14f)
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        }
-                        val fgColor = when (w.level) {
-                            3 -> Color(0xFF9333EA)
-                            2 -> BadRed
-                            1 -> WarnAmber
-                            0 -> OkGreen
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                        val text = when {
-                            w.level < 0 -> "${w.cityName} 待定"
-                            w.labels.isEmpty() -> "${w.cityName} 无预警"
-                            else -> "${w.cityName} ${w.labels.joinToString("/")}"
-                        }
-                        Surface(
-                            color = bgColor,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.clickable { openUrl(w.officeUrl) },
-                        ) {
-                            Text(
-                                text = text,
-                                color = fgColor,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("⚠️ JMA $cityName 实时气象预警", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                if (warning != null) {
+                    Text(
+                        text = "官网详情 ↗",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            when {
+                warning == null -> {
+                    Text("正在直连日本气象厅防灾接口…", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+
+                warning.level < 0 -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            text = "预警状态待定",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                warning.labels.isEmpty() -> {
+                    Surface(
+                        color = OkGreen.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            text = "当前无气象预警",
+                            color = OkGreen,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                else -> {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        warning.labels.forEach { label ->
+                            val (fgColor, bgColor) = when {
+                                label.contains("特别") || label.contains("特別") || warning.level == 3 ->
+                                    Color(0xFF9333EA) to Color(0xFF9333EA).copy(alpha = 0.16f)
+                                label.contains("警报") || label.contains("警報") ->
+                                    BadRed to BadRed.copy(alpha = 0.15f)
+                                else ->
+                                    WarnAmber to WarnAmber.copy(alpha = 0.15f)
+                            }
+                            Surface(
+                                color = bgColor,
+                                shape = RoundedCornerShape(999.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = fgColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
                         }
                     }
                 }
