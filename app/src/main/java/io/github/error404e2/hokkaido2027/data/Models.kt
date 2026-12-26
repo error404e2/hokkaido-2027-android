@@ -29,8 +29,19 @@ data class FlightInfo(
     val route: String = "",
     val flightNo: String = "",
     val localTime: String = "",
+    val seats: String = "",
     val note: String = "",
-)
+) {
+    fun resolvedSeats(): String = seats.ifBlank {
+        when {
+            flightNo.contains("NH966") -> "29A(安) / 29B(韩) / 30A(叶)"
+            flightNo.contains("NH559") -> "23A(安) / 23B(韩) / 23C(叶)"
+            flightNo.contains("NH4782") || flightNo.contains("HD082") -> "12F(安) / 12G(韩) / 13G(叶)"
+            flightNo.contains("NH965") -> "32H(韩) / 32J(叶) / 32K(安)"
+            else -> ""
+        }
+    }
+}
 
 @Serializable
 data class JrTicket(

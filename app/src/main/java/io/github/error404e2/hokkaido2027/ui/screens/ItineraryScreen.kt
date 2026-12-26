@@ -347,13 +347,28 @@ private fun FlightsOverviewCard(itinerary: ItineraryData) {
             }
             itinerary.flights.forEachIndexed { idx, f ->
                 if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(f.flightNo, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                         Text(f.date, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(f.route, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text("${f.localTime} · ${f.note}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val seatText = f.resolvedSeats()
+                    if (seatText.isNotBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                "座位 $seatText",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
