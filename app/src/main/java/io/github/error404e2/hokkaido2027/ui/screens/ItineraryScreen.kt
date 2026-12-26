@@ -38,6 +38,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +61,12 @@ import io.github.error404e2.hokkaido2027.ui.theme.OkGreen
 import io.github.error404e2.hokkaido2027.ui.theme.WarnAmber
 import io.github.error404e2.hokkaido2027.util.openMapUrl
 import io.github.error404e2.hokkaido2027.viewmodel.MainUiState
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 @Composable
@@ -181,6 +192,123 @@ private fun HeroTripBanner(itinerary: ItineraryData, fx: FxState) {
                     Text(fx.source, color = Color(0xFFBFDBFE), fontSize = 11.sp)
                 }
             }
+            Spacer(modifier = Modifier.height(4.dp))
+            TripCountdownBlock()
+        }
+    }
+}
+
+private val DEPART_INSTANT_MS: Long =
+    ZonedDateTime.of(2027, 1, 10, 17, 25, 0, 0, ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli()
+private val RETURN_INSTANT_MS: Long =
+    ZonedDateTime.of(2027, 1, 21, 15, 30, 0, 0, ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli()
+
+@Composable
+private fun TripCountdownBlock() {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
+    Surface(
+        color = Color.White.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when {
+                nowMs < DEPART_INSTANT_MS -> {
+                    val diffSec = ((DEPART_INSTANT_MS - nowMs) / 1000L).coerceAtLeast(0L)
+                    val days = diffSec / 86400L
+                    val hours = (diffSec % 86400L) / 3600L
+                    val mins = (diffSec % 3600L) / 60L
+                    val secs = diffSec % 60L
+                    Text(
+                        text = "✈️ 距离出发 · NH966 深圳→羽田（1/10 17:25）",
+                        color = Color(0xFFDBEAFE),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CountdownUnitTile(value = days.toString(), unit = "天", modifier = Modifier.weight(1f))
+                        CountdownUnitTile(value = "%02d".format(hours), unit = "时", modifier = Modifier.weight(1f))
+                        CountdownUnitTile(value = "%02d".format(mins), unit = "分", modifier = Modifier.weight(1f))
+                        CountdownUnitTile(value = "%02d".format(secs), unit = "秒", modifier = Modifier.weight(1f))
+                    }
+                }
+
+                nowMs <= RETURN_INSTANT_MS -> {
+                    val todayJst = Instant.ofEpochMilli(nowMs).atZone(ZoneId.of("Asia/Tokyo")).toLocalDate()
+                    val dayNum = (ChronoUnit.DAYS.between(LocalDate.of(2027, 1, 10), todayJst).toInt() + 1).coerceIn(1, 12)
+                    val remainSec = ((RETURN_INSTANT_MS - nowMs) / 1000L).coerceAtLeast(0L)
+                    val rDays = remainSec / 86400L
+                    val rHours = (remainSec % 86400L) / 3600L
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "🏔️ 北海道旅途进行中 · 第 $dayNum / 12 天",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "距返程 ${rDays}天${rHours}时",
+                            color = Color(0xFFDBEAFE),
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+
+                else -> {
+                    Text(
+                        text = "✨ 北海道 2027 之旅已圆满结束",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountdownUnitTile(value: String, unit: String, modifier: Modifier = Modifier) {
+    Surface(
+        color = Color.Black.copy(alpha = 0.22f),
+        shape = RoundedCornerShape(8.dp),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(
+                text = value,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Spacer(modifier = Modifier.width(2.dp))
+            Text(
+                text = unit,
+                color = Color(0xFFBFDBFE),
+                fontSize = 10.sp,
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
         }
     }
 }

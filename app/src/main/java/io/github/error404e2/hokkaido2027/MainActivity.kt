@@ -38,9 +38,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -57,6 +59,12 @@ import io.github.error404e2.hokkaido2027.ui.screens.TransitScreen
 import io.github.error404e2.hokkaido2027.ui.screens.WeatherScreen
 import io.github.error404e2.hokkaido2027.ui.theme.HokkaidoTheme
 import io.github.error404e2.hokkaido2027.viewmodel.MainViewModel
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 private data class NavTab(val title: String, val icon: ImageVector)
 
@@ -67,6 +75,28 @@ private val TABS = listOf(
     NavTab("监控", Icons.Rounded.Videocam),
     NavTab("工具", Icons.Rounded.Build),
 )
+
+private val TRIP_DEPART_MS: Long =
+    ZonedDateTime.of(2027, 1, 10, 17, 25, 0, 0, ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli()
+private val TRIP_END_MS: Long =
+    ZonedDateTime.of(2027, 1, 21, 15, 30, 0, 0, ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli()
+
+private fun formatTopBarCountdown(nowMs: Long): String {
+    return when {
+        nowMs < TRIP_DEPART_MS -> {
+            val diffSec = (TRIP_DEPART_MS - nowMs) / 1000L
+            val days = diffSec / 86400L
+            val hours = (diffSec % 86400L) / 3600L
+            if (days > 0) "距出发 ${days}天${hours}时" else "距出发 ${hours}时${(diffSec % 3600L) / 60L}分"
+        }
+        nowMs <= TRIP_END_MS -> {
+            val todayJst = Instant.ofEpochMilli(nowMs).atZone(ZoneId.of("Asia/Tokyo")).toLocalDate()
+            val dayNum = (ChronoUnit.DAYS.between(LocalDate.of(2027, 1, 10), todayJst).toInt() + 1).coerceIn(1, 12)
+            "旅途中 D$dayNum/12"
+        }
+        else -> "旅途已圆满结束"
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,6 +117,13 @@ class MainActivity : ComponentActivity() {
 private fun HokkaidoApp(vm: MainViewModel) {
     val state by vm.uiState.collectAsState()
     var activeTab by remember { mutableIntStateOf(0) }
+    var topBarNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            topBarNowMs = System.currentTimeMillis()
+        }
+    }
 
     val themeIcon = when (state.themeMode) {
         ThemeMode.AUTO -> Icons.Rounded.BrightnessAuto
@@ -100,8 +137,9 @@ private fun HokkaidoApp(vm: MainViewModel) {
                 title = {
                     Column {
                         Text("北海道 2027 · ${TABS[activeTab].title}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        val sub = if (state.lastSyncedJst.isNotBlank()) "已同步 ${state.lastSyncedJst}" else "离线行程就绪 · 正在同步实况"
-                        Text(sub, fontSize = 10.sp, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+                        val cdText = formatTopBarCountdown(topBarNowMs)
+                        val syncPart = if (state.lastSyncedJst.isNotBlank()) "已同步 ${state.lastSyncedJst}" else "离线就绪"
+                        Text("$cdText · $syncPart", fontSize = 10.sp, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

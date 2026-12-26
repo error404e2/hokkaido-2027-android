@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.error404e2.hokkaido2027"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.0.8"
+        versionCode = 11
+        versionName = "1.0.9"
     }
 
     val keystorePath = System.getenv("SIGNING_STORE_FILE")
