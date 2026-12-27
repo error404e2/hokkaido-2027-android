@@ -124,15 +124,28 @@ class TravelRepository(
     }
 
     suspend fun fetchOpsWorker(): OpsWorkerResponse = withContext(Dispatchers.IO) {
-        val worker = runCatching {
+        val liveWorker = runCatching {
             val raw = getString("https://hokkaido-ops.a2083077314.workers.dev/")
-            json.decodeFromString<OpsWorkerResponse>(raw)
+            val parsed = json.decodeFromString<OpsWorkerResponse>(raw)
+            prefs.saveCachedJson("ops_worker", raw)
+            parsed
         }.getOrNull()
 
-        val airports = worker?.airports?.toMutableList() ?: mutableListOf()
-        if (airports.none { it.icao == "ZGSZ" }) {
-            fetchZgszFallback()?.let { airports.add(it) }
+        val worker = liveWorker ?: prefs.loadCachedJson("ops_worker")?.let { cached ->
+            runCatching { json.decodeFromString<OpsWorkerResponse>(cached) }.getOrNull()
         }
+
+        val airports = worker?.airports?.toMutableList() ?: mutableListOf()
+        val present = airports.map { it.icao }.toSet()
+        val missingSpecs = AIRPORT_OPEN_METEO_SPECS.filter { it.icao !in present }
+        if (missingSpecs.isNotEmpty()) {
+            coroutineScope {
+                missingSpecs.map { spec ->
+                    async { fetchAirportOpenMeteoFallback(spec) }
+                }.awaitAll().filterNotNull().forEach { airports.add(it) }
+            }
+        }
+
         OpsWorkerResponse(
             updatedAt = worker?.updatedAt ?: "",
             ropeway = worker?.ropeway,
@@ -140,31 +153,42 @@ class TravelRepository(
         )
     }
 
-    private fun fetchZgszFallback(): AirportMetar? = runCatching {
-        val url = "https://api.open-meteo.com/v1/forecast?latitude=22.6394&longitude=113.8108" +
+    private data class AirportFallbackSpec(
+        val icao: String,
+        val name: String,
+        val lat: Double,
+        val lon: Double,
+        val tzParam: String,
+        val tzOffset: String,
+        val tzLabel: String,
+    )
+
+    private fun fetchAirportOpenMeteoFallback(spec: AirportFallbackSpec): AirportMetar? = runCatching {
+        val url = "https://api.open-meteo.com/v1/forecast?latitude=${spec.lat}&longitude=${spec.lon}" +
             "&current=temperature_2m,wind_speed_10m,wind_gusts_10m,visibility,weather_code" +
-            "&wind_speed_unit=ms&timezone=Asia%2FShanghai"
+            "&wind_speed_unit=ms&timezone=${spec.tzParam}"
         val root = json.parseToJsonElement(getString(url)).jsonObject
         val cur = root["current"]?.jsonObject ?: return@runCatching null
         val visM = cur["visibility"]?.jsonPrimitive?.doubleOrNull
         val wCode = cur["weather_code"]?.jsonPrimitive?.intOrNull ?: 2
         val fltCat = when {
-            (visM != null && visM < 4800.0) || wCode >= 95 -> "IFR"
+            (visM != null && visM < 1600.0) || wCode >= 95 -> "LIFR"
+            visM != null && visM < 4800.0 -> "IFR"
             visM != null && visM < 8000.0 -> "MVFR"
             else -> "VFR"
         }
         val tRaw = cur["time"]?.jsonPrimitive?.contentOrNull ?: ""
-        val localTime = if (tRaw.length >= 16) "${tRaw.substring(11, 16)} CST" else ""
+        val localTime = if (tRaw.length >= 16) "${tRaw.substring(11, 16)} ${spec.tzLabel}" else ""
         AirportMetar(
-            icao = "ZGSZ",
-            name = "深圳宝安机场",
-            reportTime = if (tRaw.isNotEmpty()) "$tRaw+08:00" else "",
+            icao = spec.icao,
+            name = spec.name,
+            reportTime = if (tRaw.isNotEmpty()) "$tRaw${spec.tzOffset}" else "",
             fltCat = fltCat,
             tempC = cur["temperature_2m"]?.jsonPrimitive?.doubleOrNull,
             windKt = cur["wind_speed_10m"]?.jsonPrimitive?.doubleOrNull?.div(0.514444),
             gustKt = cur["wind_gusts_10m"]?.jsonPrimitive?.doubleOrNull?.div(0.514444),
             visibMi = visM?.let { if (it >= 10000.0) "6+" else "%.1f".format(it / 1609.34) },
-            raw = "Open-Meteo 宝安机场实时气象",
+            raw = "Open-Meteo ${spec.name}实时气象",
             isOpenMeteo = true,
             wxText = SunsetCalculator.wmoLabel(wCode).second,
             localTimeStr = localTime,
@@ -358,6 +382,13 @@ class TravelRepository(
 
     companion object {
         private const val FX_TTL_MS = 30L * 60L * 1000L
+
+        private val AIRPORT_OPEN_METEO_SPECS = listOf(
+            AirportFallbackSpec("ZGSZ", "深圳宝安机场", 22.6394, 113.8108, "Asia%2FShanghai", "+08:00", "CST"),
+            AirportFallbackSpec("RJTT", "羽田机场", 35.5494, 139.7798, "Asia%2FTokyo", "+09:00", "JST"),
+            AirportFallbackSpec("RJCH", "函馆机场", 41.7700, 140.8219, "Asia%2FTokyo", "+09:00", "JST"),
+            AirportFallbackSpec("RJEC", "旭川机场", 43.6708, 142.4475, "Asia%2FTokyo", "+09:00", "JST"),
+        )
 
         private val JMA_WARNING_CODES: Map<String, Pair<Int, String>> = mapOf(
             // Special Warnings (3)
