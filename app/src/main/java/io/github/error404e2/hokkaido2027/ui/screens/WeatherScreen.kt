@@ -51,6 +51,7 @@ import io.github.error404e2.hokkaido2027.data.HOKKAIDO_CITIES
 import io.github.error404e2.hokkaido2027.data.JmaP1m
 import io.github.error404e2.hokkaido2027.data.OniLatest
 import io.github.error404e2.hokkaido2027.data.SunsetCalculator
+import io.github.error404e2.hokkaido2027.ui.components.PrecipitationChart
 import io.github.error404e2.hokkaido2027.ui.components.SnowChart
 import io.github.error404e2.hokkaido2027.ui.components.TemperatureChart
 import io.github.error404e2.hokkaido2027.ui.theme.BadRed
@@ -78,6 +79,7 @@ fun WeatherScreen(
     // Match user preferences: GEFS extended off by default, Outlook collapsed by default
     var showTempGefs by remember { mutableStateOf(false) }
     var showSnowGefs by remember { mutableStateOf(false) }
+    var showPrecipGefs by remember { mutableStateOf(false) }
     var outlookExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -303,6 +305,45 @@ fun WeatherScreen(
                                 todayIdx = state.weather.todayIdx,
                                 ecmwfEndIdx = state.weather.ecmwfEndIdx,
                                 showExtended = showSnowGefs,
+                            )
+                        }
+                    }
+                }
+
+                // 5b. Daily & cumulative precipitation chart (mm)
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("💧 ${cityMeta.name} 降水量趋势 (mm)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    val todayPrcp = cityWeather.prcp.getOrNull(state.weather.todayIdx)
+                                        ?.let { "今日 ${"%.1f".format(it)} mm · 含雨雪折算水量" }
+                                        ?: "柱状日降水 / 折线累计 (含雨雪折算水量)"
+                                    Text(todayPrcp, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                if (state.weather.hasGefsExtended) {
+                                    FilterChip(
+                                        selected = showPrecipGefs,
+                                        onClick = { showPrecipGefs = !showPrecipGefs },
+                                        label = { Text("16–35天", fontSize = 11.sp, maxLines = 1) },
+                                    )
+                                }
+                            }
+                            PrecipitationChart(
+                                dates = state.weather.dates,
+                                city = cityWeather,
+                                todayIdx = state.weather.todayIdx,
+                                ecmwfEndIdx = state.weather.ecmwfEndIdx,
+                                showExtended = showPrecipGefs,
                             )
                         }
                     }

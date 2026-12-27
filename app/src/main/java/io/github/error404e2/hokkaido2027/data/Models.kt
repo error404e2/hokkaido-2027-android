@@ -162,6 +162,7 @@ data class CityWeather(
     @SerialName("tmean_p75") val tmeanP75: List<Double?> = emptyList(),
     val sd: List<Double?> = emptyList(),
     val sf: List<Double?> = emptyList(),
+    val prcp: List<Double?> = emptyList(),
     @SerialName("sd_p25") val sdP25: List<Double?> = emptyList(),
     @SerialName("sd_p75") val sdP75: List<Double?> = emptyList(),
 )

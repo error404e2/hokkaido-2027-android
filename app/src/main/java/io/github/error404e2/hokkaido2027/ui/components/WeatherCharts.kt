@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.error404e2.hokkaido2027.data.CityWeather
@@ -436,15 +437,211 @@ fun SnowChart(
 }
 
 @Composable
+fun PrecipitationChart(
+    dates: List<String>,
+    city: CityWeather,
+    todayIdx: Int,
+    ecmwfEndIdx: Int,
+    showExtended: Boolean,
+) {
+    val endIdx = remember(dates, ecmwfEndIdx, showExtended) {
+        if (showExtended) dates.lastIndex else min(ecmwfEndIdx, dates.lastIndex)
+    }
+    if (dates.isEmpty() || endIdx < 1 || city.prcp.isEmpty() || city.prcp.take(endIdx + 1).all { it == null }) {
+        Text("暂无降水量序列数据", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        return
+    }
+
+    var selectedIdx by remember(city.name, endIdx) {
+        mutableIntStateOf(todayIdx.coerceIn(0, endIdx))
+    }
+
+    val subDates = dates.subList(0, endIdx + 1)
+    val prcp = city.prcp.take(endIdx + 1)
+    val cumPrcp = remember(prcp) {
+        var acc = 0.0
+        var seen = false
+        prcp.map { v ->
+            if (v != null) {
+                acc += max(0.0, v)
+                seen = true
+                acc
+            } else if (seen) {
+                acc
+            } else {
+                null
+            }
+        }
+    }
+
+    val maxDailyRaw = prcp.filterNotNull().maxOrNull() ?: 5.0
+    val yMaxDaily = max(5.0, ceil(maxDailyRaw / 5.0) * 5.0)
+    val maxCumRaw = cumPrcp.filterNotNull().maxOrNull() ?: 20.0
+    val cumStep = if (maxCumRaw <= 50.0) 10.0 else if (maxCumRaw <= 150.0) 25.0 else 50.0
+    val yMaxCum = max(10.0, ceil(maxCumRaw / cumStep) * cumStep)
+
+    val selDate = subDates.getOrNull(selectedIdx) ?: ""
+    val selPrcp = prcp.getOrNull(selectedIdx)?.let { "%.1f mm".format(it) } ?: "—"
+    val selCum = cumPrcp.getOrNull(selectedIdx)?.let { "%.1f mm".format(it) } ?: "—"
+    val phaseTag = if (selectedIdx <= todayIdx) "实测" else if (selectedIdx <= ecmwfEndIdx) "预报" else "GEFS推演"
+
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val labelMuted = MaterialTheme.colorScheme.onSurfaceVariant
+    val dailyColor = Color(0xFF0EA5E9).copy(alpha = 0.65f)
+    val cumColor = Color(0xFF2563EB)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${selDate.takeLast(5)} ($phaseTag)",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "日降水 $selPrcp · 累计 $selCum",
+                fontSize = 11.sp,
+                color = labelMuted,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                modifier = Modifier.width(30.dp).height(160.dp).padding(end = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text("${yMaxDaily.toInt()}", fontSize = 10.sp, color = labelMuted)
+                Text("${(yMaxDaily / 2).toInt()}", fontSize = 10.sp, color = labelMuted)
+                Text("0", fontSize = 10.sp, color = labelMuted)
+            }
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(160.dp)
+                    .pointerInput(endIdx) {
+                        detectTapGestures { offset ->
+                            val ratio = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            selectedIdx = (ratio * endIdx).toInt().coerceIn(0, endIdx)
+                        }
+                    },
+            ) {
+                val w = size.width
+                val h = size.height
+                val padY = 8.dp.toPx()
+                val innerH = (h - 2f * padY).coerceAtLeast(1f)
+                fun xOf(i: Int): Float = if (endIdx <= 0) 0f else (i.toFloat() / endIdx.toFloat()) * w
+                fun yDaily(v: Double): Float = (h - padY - (v / yMaxDaily).toFloat() * innerH).coerceIn(padY, h - padY)
+                fun yCum(v: Double): Float = (h - padY - (v / yMaxCum).toFloat() * innerH).coerceIn(padY, h - padY)
+
+                listOf(1.0, 0.5, 0.0).forEach { frac ->
+                    val gy = h - padY - frac.toFloat() * innerH
+                    drawLine(gridColor, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
+                }
+
+                // Daily precipitation bars
+                val barW = max(2f, (w / (endIdx + 1).toFloat()) * 0.58f)
+                val baseLineY = yDaily(0.0)
+                for (i in 0..endIdx) {
+                    val v = prcp.getOrNull(i) ?: continue
+                    if (v <= 0.0) continue
+                    val topY = yDaily(v)
+                    drawRect(
+                        color = dailyColor,
+                        topLeft = Offset(xOf(i) - barW / 2f, topY),
+                        size = Size(barW, (baseLineY - topY).coerceAtLeast(2f)),
+                    )
+                }
+
+                // Today divider
+                if (todayIdx in 0..endIdx) {
+                    val xt = xOf(todayIdx)
+                    drawLine(
+                        color = Color(0xFFF59E0B).copy(alpha = 0.7f),
+                        start = Offset(xt, 0f),
+                        end = Offset(xt, h),
+                        strokeWidth = 1.2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
+                    )
+                }
+
+                // Cumulative precipitation line
+                val path = Path()
+                var started = false
+                for (i in 0..endIdx) {
+                    val v = cumPrcp.getOrNull(i)
+                    if (v == null) {
+                        started = false
+                        continue
+                    }
+                    val pt = Offset(xOf(i), yCum(v))
+                    if (!started) {
+                        path.moveTo(pt.x, pt.y)
+                        started = true
+                    } else {
+                        path.lineTo(pt.x, pt.y)
+                    }
+                }
+                drawPath(
+                    path = path,
+                    color = cumColor,
+                    style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+
+                val sx = xOf(selectedIdx)
+                drawLine(labelMuted.copy(alpha = 0.5f), Offset(sx, 0f), Offset(sx, h), strokeWidth = 1.dp.toPx())
+                cumPrcp.getOrNull(selectedIdx)?.let { cv ->
+                    drawCircle(cumColor, radius = 4.dp.toPx(), center = Offset(sx, yCum(cv)))
+                }
+            }
+            Column(
+                modifier = Modifier.width(34.dp).height(160.dp).padding(start = 6.dp, top = 4.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Text("${yMaxCum.toInt()}", fontSize = 10.sp, color = cumColor)
+                Text("${(yMaxCum / 2).toInt()}", fontSize = 10.sp, color = cumColor)
+                Text("0", fontSize = 10.sp, color = cumColor)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        ChartXAxisRow(
+            startLabel = subDates.first().takeLast(5),
+            todayLabel = "今日 ${dates.getOrNull(todayIdx)?.takeLast(5) ?: ""}",
+            endLabel = subDates.last().takeLast(5),
+            todayRatio = if (endIdx > 0 && todayIdx in 0..endIdx) todayIdx.toFloat() / endIdx.toFloat() else null,
+            labelMuted = labelMuted,
+            endPadding = 34.dp,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            LegendDot("日降水量(左轴 mm)", dailyColor)
+            LegendDot("累计降水(右轴 mm)", cumColor)
+        }
+    }
+}
+
+@Composable
 private fun ChartXAxisRow(
     startLabel: String,
     todayLabel: String,
     endLabel: String,
     todayRatio: Float?,
     labelMuted: Color,
+    endPadding: Dp = 0.dp,
 ) {
     BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth().padding(start = 30.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 30.dp, end = endPadding),
     ) {
         Text(
             text = startLabel,
