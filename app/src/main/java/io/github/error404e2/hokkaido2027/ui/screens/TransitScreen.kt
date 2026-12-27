@@ -336,8 +336,9 @@ private fun AirportCard(
     val cat = metar?.fltCat?.uppercase() ?: ""
     val (badgeText, badgeColor) = when (cat) {
         "VFR" -> (if (metar?.isOpenMeteo == true) "良好" else "VFR 良好") to OkGreen
-        "MVFR" -> (if (metar?.isOpenMeteo == true) "边缘" else "MVFR 边缘") to WarnAmber
-        "IFR", "LIFR" -> (if (metar?.isOpenMeteo == true) "受限" else "$cat 受限") to BadRed
+        "MVFR" -> (if (metar?.isOpenMeteo == true) "边缘" else "MVFR 边缘") to Color(0xFF0EA5E9)
+        "IFR" -> (if (metar?.isOpenMeteo == true) "仪表" else "IFR 仪表") to WarnAmber
+        "LIFR" -> (if (metar?.isOpenMeteo == true) "低能见度" else "LIFR 低能见度") to BadRed
         else -> "实况待定" to Color(0xFF64748B)
     }
 
