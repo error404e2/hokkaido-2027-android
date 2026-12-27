@@ -70,6 +70,7 @@ fun WeatherScreen(
     }
 
     val cityMeta = HOKKAIDO_CITIES.find { it.id == state.selectedCityId } ?: HOKKAIDO_CITIES.first()
+    val isKanto = cityMeta.id == "tokyo" || cityMeta.id == "enoshima"
     val cityWeather = state.weather?.cities?.get(cityMeta.id)
     val live = state.liveCities[cityMeta.id]
     val sun = remember(cityMeta.id) { SunsetCalculator.calcTodayJst(cityMeta.lat, cityMeta.lon) }
@@ -212,21 +213,23 @@ fun WeatherScreen(
                                             color = Color(0xFF0284C7),
                                             maxLines = 1,
                                         )
-                                        if ((d.snowCm ?: 0.0) > 0.0) {
-                                            Text(
-                                                "雪 ${"%.1f".format(d.snowCm)}cm",
-                                                fontSize = 10.sp,
-                                                color = Color(0xFF2563EB),
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                            )
-                                        } else {
-                                            Text(
-                                                "无降雪",
-                                                fontSize = 10.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                maxLines = 1,
-                                            )
+                                        if (!isKanto) {
+                                            if ((d.snowCm ?: 0.0) > 0.0) {
+                                                Text(
+                                                    "雪 ${"%.1f".format(d.snowCm)}cm",
+                                                    fontSize = 10.sp,
+                                                    color = Color(0xFF2563EB),
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                )
+                                            } else {
+                                                Text(
+                                                    "无降雪",
+                                                    fontSize = 10.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                    maxLines = 1,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -273,78 +276,82 @@ fun WeatherScreen(
                     }
                 }
 
-                // 5. Snow depth & snowfall chart
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("❄️ ${cityMeta.name} 积雪与降雪 (cm)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    val anchor = cityWeather.obsAnchorSd?.let { "今日 JMA 实测雪深 ${"%.0f".format(it)} cm" } ?: "Delta 锚定拼接"
-                                    Text(anchor, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // 5. Snow depth & snowfall chart (Hokkaido cities only)
+                if (!isKanto) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("❄️ ${cityMeta.name} 积雪与降雪 (cm)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        val anchor = cityWeather.obsAnchorSd?.let { "今日 JMA 实测雪深 ${"%.0f".format(it)} cm" } ?: "Delta 锚定拼接"
+                                        Text(anchor, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (state.weather.hasGefsExtended) {
+                                        FilterChip(
+                                            selected = showSnowGefs,
+                                            onClick = { showSnowGefs = !showSnowGefs },
+                                            label = { Text("16–35天", fontSize = 11.sp, maxLines = 1) },
+                                        )
+                                    }
                                 }
-                                if (state.weather.hasGefsExtended) {
-                                    FilterChip(
-                                        selected = showSnowGefs,
-                                        onClick = { showSnowGefs = !showSnowGefs },
-                                        label = { Text("16–35天", fontSize = 11.sp, maxLines = 1) },
-                                    )
-                                }
+                                SnowChart(
+                                    dates = state.weather.dates,
+                                    city = cityWeather,
+                                    todayIdx = state.weather.todayIdx,
+                                    ecmwfEndIdx = state.weather.ecmwfEndIdx,
+                                    showExtended = showSnowGefs,
+                                )
                             }
-                            SnowChart(
-                                dates = state.weather.dates,
-                                city = cityWeather,
-                                todayIdx = state.weather.todayIdx,
-                                ecmwfEndIdx = state.weather.ecmwfEndIdx,
-                                showExtended = showSnowGefs,
-                            )
                         }
                     }
                 }
 
-                // 5b. Daily & cumulative precipitation chart (mm)
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("💧 ${cityMeta.name} 降水量趋势 (mm)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    val todayPrcp = cityWeather.prcp.getOrNull(state.weather.todayIdx)
-                                        ?.let { "今日 ${"%.1f".format(it)} mm · 含雨雪折算水量" }
-                                        ?: "柱状日降水 / 折线累计 (含雨雪折算水量)"
-                                    Text(todayPrcp, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // 5b. Daily & cumulative precipitation chart (Kanto cities only: Tokyo & Enoshima)
+                if (isKanto) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("💧 ${cityMeta.name} 降水量趋势 (mm)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        val todayPrcp = cityWeather.prcp.getOrNull(state.weather.todayIdx)
+                                            ?.let { "今日 ${"%.1f".format(it)} mm · 柱状日降水 / 折线累计" }
+                                            ?: "柱状日降水 / 折线累计"
+                                        Text(todayPrcp, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (state.weather.hasGefsExtended) {
+                                        FilterChip(
+                                            selected = showPrecipGefs,
+                                            onClick = { showPrecipGefs = !showPrecipGefs },
+                                            label = { Text("16–35天", fontSize = 11.sp, maxLines = 1) },
+                                        )
+                                    }
                                 }
-                                if (state.weather.hasGefsExtended) {
-                                    FilterChip(
-                                        selected = showPrecipGefs,
-                                        onClick = { showPrecipGefs = !showPrecipGefs },
-                                        label = { Text("16–35天", fontSize = 11.sp, maxLines = 1) },
-                                    )
-                                }
+                                PrecipitationChart(
+                                    dates = state.weather.dates,
+                                    city = cityWeather,
+                                    todayIdx = state.weather.todayIdx,
+                                    ecmwfEndIdx = state.weather.ecmwfEndIdx,
+                                    showExtended = showPrecipGefs,
+                                )
                             }
-                            PrecipitationChart(
-                                dates = state.weather.dates,
-                                city = cityWeather,
-                                todayIdx = state.weather.todayIdx,
-                                ecmwfEndIdx = state.weather.ecmwfEndIdx,
-                                showExtended = showPrecipGefs,
-                            )
                         }
                     }
                 }
