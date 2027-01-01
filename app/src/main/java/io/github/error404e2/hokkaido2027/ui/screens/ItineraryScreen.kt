@@ -67,6 +67,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -198,6 +199,8 @@ private fun HeroTripBanner(itinerary: ItineraryData, fx: FxState) {
     }
 }
 
+private val PREP_START_MS: Long =
+    ZonedDateTime.of(2026, 9, 13, 0, 0, 0, 0, ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli()
 private val DEPART_INSTANT_MS: Long =
     ZonedDateTime.of(2027, 1, 10, 17, 25, 0, 0, ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli()
 private val RETURN_INSTANT_MS: Long =
@@ -243,6 +246,40 @@ private fun TripCountdownBlock() {
                         CountdownUnitTile(value = "%02d".format(hours), unit = "时", modifier = Modifier.weight(1f))
                         CountdownUnitTile(value = "%02d".format(mins), unit = "分", modifier = Modifier.weight(1f))
                         CountdownUnitTile(value = "%02d".format(secs), unit = "秒", modifier = Modifier.weight(1f))
+                    }
+                    val rawProgress = (nowMs - PREP_START_MS).toDouble() / (DEPART_INSTANT_MS - PREP_START_MS).toDouble()
+                    val waitProgress = rawProgress.coerceIn(0.0, 1.0)
+                    val pctText = String.format(Locale.US, "%.2f%%", waitProgress * 100.0)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "📅 9/13 至今等待进度",
+                                color = Color(0xFFDBEAFE),
+                                fontSize = 11.sp,
+                            )
+                            Text(
+                                text = pctText,
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { waitProgress.toFloat() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = Color(0xFF38BDF8),
+                            trackColor = Color.Black.copy(alpha = 0.28f),
+                        )
                     }
                 }
 
